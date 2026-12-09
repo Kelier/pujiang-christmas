@@ -1,0 +1,19 @@
+{
+  "name": "shanghai-christmas-diorama",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "three": "0.183.2",
+    "meshoptimizer": "1.0.1"
+  },
+  "devDependencies": {
+    "@types/three": "0.183.1",
+    "esbuild": "^0.27.0",
+    "typescript": "^5.9.3"
+  }
+}
