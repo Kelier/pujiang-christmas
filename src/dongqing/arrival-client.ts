@@ -15,7 +15,6 @@ function bootPreview(): void {
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const connection = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
-  if (connection?.saveData) overlay.dataset.still = 'true';
   let armed = false, finished = false;
 
   /** 静帧在磁盘或慢网络上也可独立显示；进入街景后释放解码器。 */
