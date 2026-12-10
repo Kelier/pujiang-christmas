@@ -26,7 +26,14 @@ void main(){
   world+=(right*velocity.x+up*velocity.y)*.077*dt;
   float ppm=min(viewport.x/53.,viewport.y/35.);
   vec2 mean=vec2(dot(world,right),dot(world,up)-7.05)*ppm;
+  // 江面先亮，塔尖稍后跟上。每次起伏三秒，两个完整周期能首尾相接。
+  float height=smoothstep(-2.,23.,world.y);
+  float breath=.5-.5*cos(time*2.0943951-height*.88);
+  float depth=smoothstep(-12.,12.,dot(world,eye));
+  vec2 aboveBank=mean-vec2(0.,-5.*ppm);
+  mean+=aboveBank*vec2(.009,.019)*depth*breath;
   vec2 sigma=clamp(sizes*scaleUnit*ppm*.86,vec2(.41),vec2(3.1));
+  sigma*=1.+.22*breath;
   vec3 jx=vec3(dot(right,a)*sigma.x,dot(right,b)*sigma.y,dot(right,n)*.20);
   vec3 jy=vec3(dot(up,a)*sigma.x,dot(up,b)*sigma.y,dot(up,n)*.20);
   float xx=dot(jx,jx)+.20,xy=dot(jx,jy),yy=dot(jy,jy)+.20;
@@ -37,7 +44,7 @@ void main(){
   float light=dot(rgba.rgb,vec3(.26,.62,.12));
   float tower=smoothstep(3.,15.,pos.y*positionUnit);
   vec3 color=mix(vec3(.30,.41,.47)*light,rgba.rgb,.82)*1.34+vec3(.18,.26,.32)*sqrt(light)*tower;
-  tint=vec4(color,rgba.a*envelope*(tau>0.?.98:.83));
+  tint=vec4(color*(1.+.19*breath),rgba.a*envelope*(tau>0.?.98:.83));
 }`;
 const FRAGMENT=`#version 300 es
 precision mediump float;

@@ -1,4 +1,4 @@
-/** 以旧版的着色器、分辨率和六秒时钟生成免实时计算的点云开场。需要 Chrome、Playwright 与 ffmpeg。 */
+/** 将上海原始点云的六秒呼吸循环预先绘制成片。需要 Chrome、Playwright 与 ffmpeg。 */
 import {build} from 'esbuild';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';

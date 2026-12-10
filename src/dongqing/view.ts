@@ -112,10 +112,9 @@ function shadow():THREE.Mesh{
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(66,43),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,toneMapped:false}));
   ground.rotation.x=-Math.PI/2;ground.position.set(.2,-7.94,.15);return ground;
 }
-/** 先让浏览器绘制本阶段提示，再执行可能同步占用主线程的场景构建。 */
-async function arrivalStage(stage:string,label:string,fraction:number):Promise<void>{
-  const overlay=el('arrival');overlay.dataset.stage=stage;overlay.style.setProperty('--built',String(fraction));
-  el('arrivalStatus').textContent=label;
+/** 在较重的建城步骤之间让出主线程，让浏览器呈现首屏。 */
+async function arrivalStage(stage:string):Promise<void>{
+  el('arrival').dataset.stage=stage;
   await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 }
 /** 前台游戏循环开始前，非阻塞地确认首帧已通过图形队列。 */
@@ -142,7 +141,7 @@ async function start():Promise<void>{
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const viewport=el('viewport'),wanted=preferredEngine(),{resume,recover}=takeResume();
   window.dispatchEvent(new Event('arrival-play'));
-  await arrivalStage('device','正在连接渲染器',.17);
+  await arrivalStage('device');
   const {renderer,canvas,backend}=await openEngine(el<HTMLCanvasElement>('scene'),wanted,recover);
   const gpu=renderer instanceof WebGPURenderer,budget=frameBudget();
   const queue=gpu?(renderer.backend as {device?:GPUDevice}).device?.queue:undefined;
@@ -157,10 +156,10 @@ async function start():Promise<void>{
 
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.09;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;if(!gpu){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;}
-  await arrivalStage('city','正在搭建浦江两岸',.32);
+  await arrivalStage('city');
   const scene=new THREE.Scene(),world=new THREE.Group(),kit=new ModelKit();
   buildWaterfront(kit);buildStation(kit);buildPromenade(kit);buildFerryShelter(kit);
-  await arrivalStage('street','正在布置行人与车流',.53);
+  await arrivalStage('street');
   const train=stationTrain(),people=buildNightCrowd(gpu),cars=taxis(),boat=huangpuFerry(),skylineShow=skyShow(gpu);
   train.root.userData.excludeRiverMirror=true;
   world.name='上海 · 浦江圣诞夜';
@@ -187,7 +186,7 @@ async function start():Promise<void>{
     }
     if(!exportingModel)carShadows.mesh.instanceMatrix.needsUpdate=true;
     boat.animate(t);placeOnPlan(boat.root.position);skylineShow.animate(t+showOffset);}
-  await arrivalStage('light','正在点亮街区与站台',.71);
+  await arrivalStage('light');
   const lighting=gpu?gpuCityLighting(scene,world,renderer,architecture,pavement):cityLighting(scene,world,renderer,[architecture,pavement]);
   const taxiLive=gpu?taxiInstances(scene,cars.root):null;
   const trainLive=trainInstances(scene,train.root);
@@ -601,7 +600,7 @@ async function start():Promise<void>{
   if(!gpu)canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer.setAnimationLoop(null);endArrival();el('loading').classList.remove('sr-only');el('loading').hidden=false;el('loading').textContent='图形设备连接已中断，请刷新以重新载入街区。';});
   document.addEventListener('visibilitychange',()=>{previous=0;needsDraw=true;});
   detail?.start();
-  await arrivalStage('frame','正在准备第一帧',.90);
+  await arrivalStage('frame');
   resize();
   if(resume){
     selected=resume.selected==='cinema'?'tour':resume.selected&&resolveRouteAlias(resume.selected);touring=resume.touring;playing=resume.playing;tourAngle=resume.angle;time=resume.time;showOffset=resume.showOffset;
@@ -623,7 +622,7 @@ async function start():Promise<void>{
   await presentFirstFrame(renderer,queue);
   previous=0;await renderer.setAnimationLoop(render);
   viewport.inert=false;viewport.setAttribute('aria-busy','false');
-  el('arrival').setAttribute('aria-hidden','true');el('arrival').style.setProperty('--built','1');
+  el('arrival').setAttribute('aria-hidden','true');
   el<HTMLButtonElement>('export').disabled=false;el('loading').hidden=true;el('museum').dataset.ready='true';el('controls').hidden=false;
   if(reducedMotion.matches)endArrival();else window.setTimeout(endArrival,260);
 }
