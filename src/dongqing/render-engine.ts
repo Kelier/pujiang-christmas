@@ -6,7 +6,7 @@ import {WebGPURenderer} from 'three/webgpu';
 export type Engine = 'webgpu'|'webgl2';
 export type CityRenderer = WebGPURenderer|WebGLRenderer;
 interface Resume {
-  style?:PreviewMode; openingSeconds?:number|null; lightMix?:LightMix; selected:string|null; touring:boolean; playing:boolean; angle:number; time:number; showOffset:number;
+  style?:PreviewMode; routeSeconds?:number; routeDetached?:boolean; openingSeconds?:number|null; lightMix?:LightMix; selected:string|null; touring:boolean; playing:boolean; angle:number; time:number; showOffset:number;
   weather:'clear'|'snow'|'rain'|'mist'; night:boolean; position:number[]; target:number[]; span:number; zoom:number;
 }
 const ENGINE_KEY='pujiang.render-engine';

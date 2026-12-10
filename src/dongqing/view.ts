@@ -1,3 +1,4 @@
+import {DEFAULT_FILM_ROUTE,FILM_ROUTES,filmRouteCamera,isFilmRoute,type FilmRoute} from './film-routes';
 import {stageBackdrop} from './stage-backdrop';
 import {sceneColors} from './scene-colors';
 import {tourFraming} from './tour-framing';
@@ -222,8 +223,10 @@ async function start():Promise<void>{
   const entry=location.hash.slice(1);
   let style=readPreviewMode(resume?.style??new URL(location.href).searchParams.get('style'));
   const entries:Record<string,string>={walk:'crowd',show:'show',quay:'rearLane',section:'rearSection',market:'hall',train:'platform'};
-  let selected:string|null=entries[entry]??(Object.hasOwn(presets,entry)?entry:(!entry&&style!=='natural'?'axon':'tour'));
-  let touring=selected==='tour'&&!reducedMotion.matches;
+  let selected:string|null=entries[entry]??(isFilmRoute(entry)||Object.hasOwn(presets,entry)?entry:entry==='tour'?'tour':!entry&&style!=='natural'?'axon':DEFAULT_FILM_ROUTE);
+  let touring=(selected==='tour'||isFilmRoute(selected))&&!reducedMotion.matches;
+  const filmCamera=filmRouteCamera();
+  let routeSeconds=resume?.routeSeconds??0,routeDetached=resume?.routeDetached??false;
   let playing=!reducedMotion.matches,night=true,weather:Weather='snow',wetness=.34,haze=.08;
   let currentSpan=presets.home.span,needsDraw=true,time=entry==='show'?.35:entry==='crossing'?19.415:entry==='lanterns'?LANTERN_PORTRAIT_TIME:33.80,previous=0,messageTimer=0,lastShadow=-1;
   const direction=new THREE.Vector3(),offset=new THREE.Vector3();
@@ -233,7 +236,7 @@ async function start():Promise<void>{
   placeOnPlan(streetCorner.target);
   const startYaw=Math.atan2(streetCorner.direction.x,streetCorner.direction.z);
   const startTilt=Math.asin(streetCorner.direction.y);
-  let openingSeconds:number|null=resume?.openingSeconds??(!resume&&touring?0:null);
+  let openingSeconds:number|null=resume?.openingSeconds??(!resume&&selected==='tour'&&touring?0:null);
   const openingDirection=presets.elevation.direction;
   let tourAngle=Math.atan2(openingDirection.x,openingDirection.z),tourTilt=Math.asin(openingDirection.y);
   let idle=6,touching=false,adjusted=false,fitScale=1;
@@ -268,7 +271,7 @@ async function start():Promise<void>{
   });
   guide.styleState(style);el('museum').dataset.preview=style;cloud.select(style==='splat');boat.setExportMode(style==='splat');
   /** 切换时保留当前机位、倍率、天气和城市动画的相位。 */
-  function snapshot(){return {selected,style,lightMix:{...lightMix},touring,playing,openingSeconds,angle:tourAngle,time,showOffset,weather,night,
+  function snapshot(){return {selected,style,lightMix:{...lightMix},touring,playing,openingSeconds,routeSeconds,routeDetached:routeDetached||Boolean(transition&&isFilmRoute(selected)),angle:tourAngle,time,showOffset,weather,night,
     position:camera.position.toArray(),target:orbit.target.toArray(),span:currentSpan,zoom:camera.zoom};}
   engineControl(wanted,backend,choice=>changeEngine(choice,snapshot()));
   if(gpu)renderer.onDeviceLost=()=>changeEngine('webgl2',snapshot(),true);
@@ -325,6 +328,23 @@ async function start():Promise<void>{
     camera.position.copy(orbit.target).addScaledVector(full.direction,64);
     projection();
   }
+  /** 近景路线用街区自己的尺度构图，视幅与全城轮廓独立。 */
+  function routeShot(key:FilmRoute){
+    return filmCamera.sample(key,routeSeconds,viewport.clientWidth/Math.max(1,viewport.clientHeight));
+  }
+  /** 路线播放与城市时钟分开，可停在任意一帧；拖动结束后缓慢接回原进度。 */
+  function followRoute(key:FilmRoute,delta:number):void{
+    if(touching)return;
+    if(routeDetached){
+      idle+=delta;
+      if(idle>=4)setView(key,false,true);
+      return;
+    }
+    routeSeconds=(routeSeconds+delta)%FILM_ROUTES[key].duration;
+    const view=routeShot(key);
+    orbit.target.copy(view.target);camera.position.copy(view.target).addScaledVector(view.direction,view.distance);
+    currentSpan=view.span;projection();
+  }
   /** 全速四分钟一圈；松手四秒后在两秒内加速，放大时放慢角速度。 */
   function advanceOrbit(delta:number):void{
     if(touching)return;
@@ -362,7 +382,10 @@ async function start():Promise<void>{
     }
   }
   /** 选中具名机位时平滑过渡，开始环绕时沿用当前位置的方位。 */
-  function setView(name:string,instant=false):void{
+  function setView(name:string,instant=false,returning=false):void{
+    const film=isFilmRoute(name);
+    if(name!==selected&&!instant)routeSeconds=0;
+    routeDetached=false;
     if(!instant)openingSeconds=null;
     if(name==='tour'&&!instant){
       offset.subVectors(camera.position,orbit.target).normalize();
@@ -370,10 +393,11 @@ async function start():Promise<void>{
       pan.set(0,0);fitScale=1;idle=6;adjusted=false;
     }
     if(name==='taxi'||name==='ferry')vehicleTarget(name);
-    const view=name==='tour'?framing.sample(tourAngle,tourTilt):presets[name];if(!view)return;
-    if(!instant){touring=name==='tour';if(touring)playing=true;}
+    const shot=film?routeShot(name):null;
+    const view=shot??(name==='tour'?framing.sample(tourAngle,tourTilt):presets[name]);if(!view)return;
+    if(!instant){touring=name==='tour'||(film&&(returning||!reducedMotion.matches));if(touring)playing=true;}
     selected=name;guide.cameraState(name,touring);if(!instant)rememberPreview();
-    const span=fit(view,name)*(name==='tour'?fitScale:1),distance=name==='tour'?64:FOCUS_DISTANCES[name]??56;
+    const span=shot?.span??(fit(view,name)*(name==='tour'?fitScale:1)),distance=shot?.distance??(name==='tour'?64:FOCUS_DISTANCES[name]??56);
     const destination=view.target.clone().addScaledVector(view.direction,distance);
     const visualSpan=currentSpan/camera.zoom;camera.zoom=1;
     if(instant||reducedMotion.matches){transition=null;currentSpan=span;orbit.target.copy(view.target);camera.position.copy(destination);projection();orbit.update();}
@@ -397,6 +421,7 @@ async function start():Promise<void>{
   /** 手动拖动或缩放会接管镜头，街景仍然自然运行。 */
   function manual():void{
     idle=0;openingSeconds=null;
+    if(isFilmRoute(selected)){routeDetached=true;transition=null;needsDraw=true;return;}
     if(touring){adjusted=true;transition=null;return;}
     if(!selected&&!transition)return;
     keepCityInDepth();transition=null;selected=null;guide.cameraState(null,false);
@@ -404,9 +429,13 @@ async function start():Promise<void>{
   }
   /** 显式暂停会保持暂停，按播放或重新选择环绕后恢复。 */
   function toggleTour():void{
-    if(touring){touring=false;transition=null;guide.cameraState(selected,false);}
+    if(touring){if(isFilmRoute(selected)&&transition)routeDetached=true;touring=false;transition=null;guide.cameraState(selected,false);}
+    else if(isFilmRoute(selected)){
+      if(routeDetached)setView(selected,false,true);
+      else {touring=true;playing=true;guide.cameraState(selected,true);}
+    }
     else if(selected==='tour'){touring=true;playing=true;idle=6;adjusted=openingSeconds===null;guide.cameraState('tour',true);}
-    else setView('tour');
+    else setView(DEFAULT_FILM_ROUTE,false,true);
   }
   /** 强度只送往对应的灯组和材质。独看与还原不移动相机，也不改城市时钟。 */
   function applyMix():void{
@@ -467,7 +496,8 @@ async function start():Promise<void>{
     const initial=viewportWidth===0;
     viewportWidth=viewport.clientWidth;viewportHeight=viewport.clientHeight;budget.reset();resizeBuffer();
     const stillOpening=initial&&!resume&&reducedMotion.matches;
-    if(selected==='tour'&&(openingSeconds!==null||stillOpening)){
+    if(isFilmRoute(selected)&&routeDetached){projection();}
+    else if(selected==='tour'&&(openingSeconds!==null||stillOpening)){
       if(initial)guide.cameraState('tour',touring);
       openingPose(openingSeconds??OPENING_DURATION);orbit.update();
     }else if(selected==='tour'&&!initial){
@@ -483,14 +513,16 @@ async function start():Promise<void>{
     if(playing&&!exportingModel){if(budget.observe(delta,Boolean(queue)))resizeBuffer();time+=delta;animate(time);weatherScene.time.value=time;needsDraw=true;}
     if(selected==='taxi'||selected==='ferry')trackVehicle(selected);
     if(transition){
-      const u=Math.min(1,(now-transition.start)/850),blend=THREE.MathUtils.smootherstep(u,0,1);
+      const u=Math.min(1,(now-transition.start)/(isFilmRoute(selected)?1700:850)),blend=THREE.MathUtils.smootherstep(u,0,1);
       const a=new THREE.Spherical().setFromVector3(offset.copy(transition.from).sub(transition.fromTarget));
       const b=new THREE.Spherical().setFromVector3(direction.copy(transition.to).sub(transition.toTarget));
       const deltaAngle=Math.atan2(Math.sin(b.theta-a.theta),Math.cos(b.theta-a.theta));
       a.set(THREE.MathUtils.lerp(a.radius,b.radius,blend),THREE.MathUtils.lerp(a.phi,b.phi,blend),a.theta+blend*deltaAngle);
       orbit.target.lerpVectors(transition.fromTarget,transition.toTarget,blend);camera.position.copy(orbit.target).add(offset.setFromSpherical(a));
       currentSpan=THREE.MathUtils.lerp(transition.span0,transition.span1,blend);projection();if(u===1)transition=null;
-    }else if(touring&&playing){advanceOrbit(delta);}
+    }else if(touring&&playing){
+      if(isFilmRoute(selected))followRoute(selected,delta);else advanceOrbit(delta);
+    }
     if(selected==='show'&&!transition&&playing&&!reducedMotion.matches){
       const phase=THREE.MathUtils.euclideanModulo(time+showOffset,48);
       const follow=THREE.MathUtils.smootherstep(phase,2.5,13.0)*(1-THREE.MathUtils.smootherstep(phase,23.0,31.6));
@@ -501,7 +533,7 @@ async function start():Promise<void>{
     }
     if(!gpu&&time-lastShadow>.54){renderer.shadowMap.needsUpdate=true;lastShadow=time;}
     orbit.update();
-    if(selected===null||touring&&adjusted)keepCityInDepth();
+    if(selected===null||isFilmRoute(selected)&&routeDetached||selected==='tour'&&touring&&adjusted)keepCityInDepth();
     if(needsDraw||capture.recording){
       if((reflectionDirty||!playing)&&'invalidate' in optics)optics.invalidate();
       water.update(time,night,gains.ambient,gains.directional);
@@ -545,6 +577,11 @@ async function start():Promise<void>{
   detail='staticRoot' in lighting&&lighting.staticRoot instanceof THREE.Object3D
     ?renderDetail(lighting.staticRoot,people.root,()=>{plate?.invalidate();needsDraw=true;}):null;
   window.addEventListener('pagehide',event=>{if(!event.persisted)detail?.dispose();});
+  // 在同一个标签页内打开另一条巡游链接时，直接切换镜头，保留已经载入的街区。
+  window.addEventListener('hashchange',()=>{
+    const key=location.hash.slice(1)||DEFAULT_FILM_ROUTE;
+    if(isFilmRoute(key)&&key!==selected)setView(key);
+  });
   orbit.addEventListener('change',()=>{needsDraw=true;});
   el('export').hidden=entry!=='model';el('export').onclick=()=>void download();
   el('full').hidden=!document.fullscreenEnabled;
@@ -560,15 +597,16 @@ async function start():Promise<void>{
   resize();
   if(resume){
     selected=resume.selected==='cinema'?'tour':resume.selected;touring=resume.touring;playing=resume.playing;tourAngle=resume.angle;time=resume.time;showOffset=resume.showOffset;
+    routeDetached=resume.routeDetached??false;routeSeconds=resume.routeSeconds??0;
     weather=resume.weather;night=resume.night;currentSpan=resume.span;camera.zoom=resume.zoom;transition=null;
     camera.position.fromArray(resume.position);orbit.target.fromArray(resume.target);projection();orbit.update();
     if(openingSeconds!==null){openingPose(openingSeconds);orbit.update();}
-    else if(touring)adoptOrbit();
+    else if(touring&&selected==='tour')adoptOrbit();
     guide.cameraState(selected,touring);
   }
   animate(time);setNight(night);weatherScene.time.value=time;new ResizeObserver(resize).observe(viewport);
   // 拉远后首次入镜的建筑与镜像也需要建立渲染对象。在等待画面下用真实附件生成它们。
-  if(gpu&&style==='natural'&&selected==='tour'&&touring&&!resume){
+  if(gpu&&style==='natural'&&touring&&!resume){
     const startPosition=camera.position.clone(),startTarget=orbit.target.clone(),startSpan=currentSpan;
     const wasPlaying=playing;
     touring=false;playing=false;

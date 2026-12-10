@@ -1,10 +1,11 @@
+import {FILM_ROUTES} from './film-routes';
 import {LIGHT_CHANNELS,LIGHT_LABELS,SOURCE_CHANNELS,type LightMix,type SourceChannel,type LightChannel} from './light-mix';
 import {PREVIEW_MODES,type PreviewMode} from './preview-modes';
 
 export const WEATHER_LABELS = {clear:'晴朗',snow:'小雪',rain:'冬雨',mist:'江雾'} as const;
 export type Weather = keyof typeof WEATHER_LABELS;
 const GROUPS = [
-  ['两岸', [['tour','环绕巡游'],['river','黄浦江全景'],['ferry','随船看江'],['home','浦西全景'],['back','浦东全景'],['show','无人机烟花']]],
+  ['两岸', [['tour','全城大环绕'],['river','黄浦江全景'],['ferry','随船看江'],['home','浦西全景'],['back','浦东全景'],['show','无人机烟花']]],
   ['浦西', [['wukang','武康大楼'],['temple','静安寺'],['nanjing','南京西路'],['treeLights','圣诞街树'],['crossing','路口灯下'],['garden','豫园'],['bund','外滩建筑群'],['bundRoof','穹顶与钟楼'],['crowd','街边看行人'],['taxi','沿街看出租车']]],
   ['浦东', [['pearl','东方明珠'],['lanterns','滨江灯下'],['lujiazui','陆家嘴三塔'],['rearLane','滨江背街']]],
   ['地下', [['metro','两层剖面'],['hall','B1 地下商街'],['platform','B2 地铁站台'],['passage','地下步行廊'],['rearSection','轮渡与泵井']]],
@@ -95,6 +96,15 @@ export function cityGuide(onView:(key:string)=>void,onWeather:(weather:Weather)=
     touch=null;
   });
   canvas.addEventListener('pointercancel',()=>{touch=null;});
+  const routes=document.createElement('fieldset');routes.className='film-routes';
+  const heading=document.createElement('legend');heading.textContent='电影巡游';routes.append(heading);
+  for(const [key,route] of Object.entries(FILM_ROUTES)){
+    const button=document.createElement('button');button.type='button';button.dataset.view=key;
+    const label=document.createElement('span'),movement=document.createElement('small');
+    label.textContent=route.label;movement.textContent=route.move;
+    button.append(label,movement);button.onclick=()=>{setOpen(false,true);onView(key);};routes.append(button);
+  }
+  elem('viewList').append(routes);
   for(const [group,items] of GROUPS){
     const block=document.createElement('div');block.className='guide-group';
     if(group==='模型观察')block.classList.add('model-views');

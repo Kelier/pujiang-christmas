@@ -66,6 +66,11 @@ button:focus-visible, select:focus-visible, #scene:focus-visible { outline: 2px 
 #desk button:focus-visible { outline-offset: -2px; }
 #guidePanel, #skyPanel, #stylePanel { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; min-height: 0; }
 .guide-scroll { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 12px; padding: 16px; }
+#viewList .film-routes { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; min-width:0; padding:0; margin:0; border:0; }
+.film-routes legend { margin:0 0 5px 8px; padding:0; }
+.film-routes button { display:grid; text-align:left; gap:1px; min-height:44px; border-radius:6px; padding:5px 8px; font-size:14px; }
+.film-routes small { color:var(--muted); font-size:12px; }
+.film-routes button[aria-pressed="true"] { background:#30342f; color:#f5d8a1; box-shadow:inset 2px 0 var(--gold); }
 .guide-group { min-width: 0; }
 .guide-group strong, legend { display: block; font-size: 13px; line-height: 1.5; color: var(--gold); font-weight: 550; letter-spacing: .07em; }
 .guide-group strong { margin: 0 0 5px 8px; }
