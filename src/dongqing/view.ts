@@ -27,6 +27,7 @@ import {gpuWinterWeather} from './gpu-weather';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {ModelKit} from './kit';
 import {buildDistricts} from './districts';
+import {prepareExportWater} from './huangpu-water';
 import {buildWaterfront} from './rivercity';
 import {buildStation,stationTrain} from './metro-interior';
 import {taxis} from './traffic';
@@ -471,7 +472,7 @@ async function start():Promise<void>{
   async function exportModel():Promise<ArrayBuffer>{
     const liveOffset=showOffset;showOffset=0;exportingModel=true;
     archive?.restore();people.setExportMode(true);skylineShow.setExportMode(true);boat.setExportMode(true);
-    try{return await exportAnimatedCity(world,animate,time,[train.root,people.root,cars.root,boat.root,skylineShow.root]);}
+    try{prepareExportWater(world);return await exportAnimatedCity(world,animate,time,[train.root,people.root,cars.root,boat.root,skylineShow.root]);}
     finally{archive?.detach();exportingModel=false;showOffset=liveOffset;people.setExportMode(false);skylineShow.setExportMode(false);boat.setExportMode(style==='splat');animate(time);previous=0;needsDraw=true;}
   }
   /** 允许浏览器完成文件读取后回收下载地址。 */
@@ -605,30 +606,10 @@ async function start():Promise<void>{
     guide.cameraState(selected,touring);
   }
   animate(time);setNight(night);weatherScene.time.value=time;new ResizeObserver(resize).observe(viewport);
-  // 拉远后首次入镜的建筑与镜像也需要建立渲染对象。在等待画面下用真实附件生成它们。
-  if(gpu&&style==='natural'&&touring&&!resume){
-    const startPosition=camera.position.clone(),startTarget=orbit.target.clone(),startSpan=currentSpan;
-    const wasPlaying=playing;
-    touring=false;playing=false;
-    try{
-      for(const yaw of [-.74,2.39]){
-        const overview=framing.sample(yaw,.44);
-        orbit.target.copy(overview.target);
-        camera.position.copy(overview.target).addScaledVector(overview.direction,64);
-        currentSpan=fit(overview,'tour');projection();orbit.update();
-        reflectionDirty=true;previous=0;render(performance.now());
-        await presentFirstFrame(renderer,queue);
-      }
-    }finally{
-      touring=true;playing=wasPlaying;currentSpan=startSpan;
-      camera.position.copy(startPosition);orbit.target.copy(startTarget);
-      projection();orbit.update();previous=0;reflectionDirty=true;
-    }
-  }
   // 首次使用实际渲染目标编译管线，避免在默认画布格式下预编译第二套变体。
   render(performance.now());
   // 原生后端首遍绘制会生成环境反射与阴影纹理。静态开场也需用它们重绘一次。
-  if(gpu){
+  if(gpu&&!playing){
     const now=await new Promise<number>(resolve=>requestAnimationFrame(resolve));
     previous=0;needsDraw=true;render(now);
   }
@@ -637,7 +618,7 @@ async function start():Promise<void>{
   viewport.inert=false;viewport.setAttribute('aria-busy','false');
   el('arrival').setAttribute('aria-hidden','true');el('arrival').style.setProperty('--built','1');
   el<HTMLButtonElement>('export').disabled=false;el('loading').hidden=true;el('museum').dataset.ready='true';el('controls').hidden=false;
-  if(reducedMotion.matches)endArrival();else window.setTimeout(endArrival,420);
+  if(reducedMotion.matches)endArrival();else window.setTimeout(endArrival,260);
 }
 /** 捕获异步设备初始化及首帧失败，保留可访问的回退入口。 */
 async function openCity():Promise<void>{

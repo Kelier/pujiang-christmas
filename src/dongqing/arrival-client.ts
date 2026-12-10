@@ -1,34 +1,56 @@
-import {backdropPalette,nightDisplay,readColors} from './backdrop-palette';
-declare const ARRIVAL_WORKER_SOURCE:string;
-/** 开场点云独立于主引擎。低动态、节流或设备不支持时直接保留同一批高斯的静帧。 */
-function bootPreview():void{
-  const overlay=document.getElementById('arrival')!,canvas=document.getElementById('arrivalCloud') as HTMLCanvasElement;
-  const saved=readColors(),base=saved.background??'#000000';
-  if(saved.mode==='solid'){overlay.style.backgroundColor=base;}
-  else{
-    const colors=backdropPalette(true,base,saved.ambient??'#c4c4c4',.08,1);
-    overlay.style.background=`radial-gradient(ellipse 42% 15% at 50% 63%, ${nightDisplay(colors.street)}69, transparent),radial-gradient(ellipse 63% 68% at 50% 57%, ${nightDisplay(colors.sky)}, ${nightDisplay(colors.rim)} 85%)`;
+type LightCue = readonly [number, number, number, number, number, number, number, number, number, number];
+declare const ARRIVAL_LIGHTS: Readonly<Record<'wide' | 'portrait', readonly LightCue[]>>;
+
+/** 将已按当前镜头投影的高斯分层交给浏览器合成。主线程建城时无需另开 GPU 设备。 */
+function bootPreview(): void {
+  const overlay = document.getElementById('arrival')!;
+  const points = document.getElementById('arrivalLights') as HTMLImageElement;
+  const lamps = document.getElementById('arrivalLamps')!;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const narrow = matchMedia('(max-aspect-ratio: 3/4)');
+  const connection = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+
+  /** 按画幅选择同一镜头的前景和光点；节流和低动态模式只需第一张图。 */
+  function compose(): void {
+    lamps.replaceChildren();
+    if (motion.matches || connection?.saveData) {
+      points.removeAttribute('src');
+      overlay.removeAttribute('data-motion');
+      return;
+    }
+    const format = narrow.matches ? 'portrait' : 'wide';
+    const referenceWidth = narrow.matches ? 432 : 1120;
+    points.src = points.dataset[format]!;
+    const fragment = document.createDocumentFragment();
+    for (const [x,y,r,g,b,sx,sy,angle,phase,lifetime] of ARRIVAL_LIGHTS[format]) {
+      const light = document.createElement('i');
+      light.style.left = 100*x+'%';
+      light.style.top = 100*y+'%';
+      light.style.width = 600*sx/referenceWidth+'%';
+      light.style.aspectRatio = String(sx/sy);
+      light.style.color = 'rgb('+r+' '+g+' '+b+')';
+      light.style.rotate = angle+'rad';
+      light.style.animationDuration = 4.6*lifetime+'s';
+      light.style.animationDelay = -phase+'s';
+      fragment.append(light);
+    }
+    lamps.append(fragment);
+    overlay.dataset.motion = 'true';
   }
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  if(motion.matches||(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData||typeof canvas.transferControlToOffscreen!=='function'||typeof Worker==='undefined')return;
-  let worker:Worker|undefined,observer:ResizeObserver|undefined,workerUrl='';
-  /** 预览分辨率按显示大小设上限，手机竖屏沿用同一画幅。 */
-  function size(){const width=Math.min(880,Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))));return {width,height:Math.max(1,Math.round(width*canvas.clientHeight/Math.max(1,canvas.clientWidth)))};}
-  /** 恢复海报并及时回收独立上下文。 */
-  function dispose():void{
-    observer?.disconnect();delete overlay.dataset.live;
-    if(worker){const closing=worker;worker=undefined;closing.postMessage('stop');setTimeout(()=>closing.terminate(),160);}
-    if(workerUrl){URL.revokeObjectURL(workerUrl);workerUrl='';}
-    motion.removeEventListener('change',dispose);window.removeEventListener('pagehide',dispose);
+  /** 进入实景后交还合成层，切换横竖屏也不再请求开场图片。 */
+  function dispose(): void {
+    narrow.removeEventListener('change',compose);
+    motion.removeEventListener('change',compose);
+    window.removeEventListener('arrival-finished',dispose);
+    window.removeEventListener('pagehide',dispose);
+    lamps.replaceChildren();
+    overlay.removeAttribute('data-motion');
   }
-  try{
-    const url=new URL(overlay.dataset.cloud!,document.baseURI).href;
-    const offscreen=canvas.transferControlToOffscreen();
-    workerUrl=URL.createObjectURL(new Blob([ARRIVAL_WORKER_SOURCE],{type:'text/javascript'}));worker=new Worker(workerUrl);
-    worker.onmessage=e=>{if(!worker)return;if(e.data==='drawing')overlay.dataset.live='true';else dispose();};
-    worker.onerror=dispose;worker.postMessage({canvas:offscreen,url,...size()},[offscreen]);
-    observer=new ResizeObserver(()=>worker?.postMessage(size()));observer.observe(canvas);
-    window.addEventListener('arrival-finished',dispose,{once:true});window.addEventListener('pagehide',dispose,{once:true});motion.addEventListener('change',dispose);
-  }catch{dispose();}
+  compose();
+  narrow.addEventListener('change',compose);
+  motion.addEventListener('change',compose);
+  window.addEventListener('arrival-finished',dispose,{once:true});
+  window.addEventListener('pagehide',dispose,{once:true});
 }
 bootPreview();
+export {};

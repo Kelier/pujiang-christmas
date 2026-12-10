@@ -1,58 +1,18 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="shanghai-cloud" content="shanghai-gaussians.bin.gz?v=6895f0805a5b"><meta name="theme-color" content="#000000"><meta name="description" content="上海の圣诞"><meta property="og:title" content="上海の圣诞"><meta property="og:description" content="上海の圣诞"><title>上海の圣诞</title><link rel="icon" href="data:,"><link rel="stylesheet" href="shanghai.css?v=13c2e0660437"><meta name="shanghai-detail-version" content="5559bca332d6756d"><meta name="shanghai-detail" content="shanghai-detail.bin.gz?v=6cfb3ad1bb8a"><link rel="preload" as="fetch" crossorigin href="shanghai-detail.bin.gz?v=6cfb3ad1bb8a"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="shanghai-cloud" content="shanghai-gaussians.bin.gz?v=6895f0805a5b"><meta name="theme-color" content="#000000"><meta name="description" content="上海の圣诞"><meta property="og:title" content="上海の圣诞"><meta property="og:description" content="上海の圣诞"><title>上海の圣诞</title><link rel="icon" href="data:,"><link rel="stylesheet" href="shanghai.css?v=2eb2f1341b96"><link rel="preload" as="script" fetchpriority="high" href="shanghai.js?v=e070cf70a042"><meta name="shanghai-detail-version" content="bb54daaba3d35a6d"><meta name="shanghai-detail" content="shanghai-detail.bin.gz?v=f6e43a84aaa3"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="shanghai-detail.bin.gz?v=f6e43a84aaa3"></head>
 <body><main id="museum" aria-label="上海の圣诞">
   <div id="viewport" inert aria-busy="true"><canvas id="scene" tabindex="0" aria-label="上海圣诞微缩模型，可拖动环绕、双指或滚轮缩放"></canvas></div>
   <audio id="score" src="shanghai-christmas-waltz.mp3?v=5c3ded2f3bfc" preload="none" loop></audio>
   <button id="export" hidden disabled>下载动画模型</button>
-  <div id="arrival" data-cloud="shanghai-arrival.bin.gz?v=a5be94faa976" data-stage="load">
-    <div class="arrival-art" aria-hidden="true"><img src="shanghai-arrival.webp?v=cfd19b9f0f22" fetchpriority="high" alt=""><canvas id="arrivalCloud"></canvas></div>
+  <div id="arrival" data-stage="load">
+    <div class="arrival-art" aria-hidden="true">
+      <picture><source media="(max-aspect-ratio: 3/4)" srcset="shanghai-lantern-portrait-plate.webp?v=3aaf8d6aa46a"><img class="arrival-plate" src="shanghai-lantern-wide-plate.webp?v=9ba3cfe2d732" fetchpriority="high" alt=""></picture>
+      <img id="arrivalLights" data-wide="shanghai-lantern-wide-lights.webp?v=ebff1c3137be" data-portrait="shanghai-lantern-portrait-lights.webp?v=6fbc3d426401" decoding="async" fetchpriority="low" alt="">
+      <div id="arrivalLamps"></div>
+    </div>
     <div class="arrival-caption"><span class="arrival-track" aria-hidden="true"><i></i></span><span id="arrivalStatus" role="status" aria-live="polite" aria-atomic="true">正在载入上海街景</span></div>
   </div>
-  <script>"use strict";(()=>{var v="pujiang.scene-colors";function p(){let o=new URLSearchParams(location.search).get("backdrop"),e={};try{let n=JSON.parse(localStorage.getItem(v)??"{}");for(let a of["background","ambient"])typeof n?.[a]=="string"&&/^#[\da-f]{6}$/i.test(n[a])&&(e[a]=n[a].toLowerCase());n?.mode==="air"||n?.mode==="solid"?e.mode=n.mode:e.background&&(e.mode="solid")}catch{}return(o==="air"||o==="solid")&&(e.mode=o),e}function h(o,e,n,a,d){function t(i,c){return"#"+i.map((s,r)=>{let l=parseInt(n.slice(1+r*2,3+r*2),16)/255,m=parseInt(e.slice(1+r*2,3+r*2),16),g=s*(.77+.23*l/.77)*(.74+.26*Math.min(1.8,d))*(1+c*a);return Math.round(Math.min(255,g+m*(1-g/255))).toString(16).padStart(2,"0")}).join("")}return{rim:t(o?[29,33,40]:[42,42,47],.13),sky:t(o?[54,62,74]:[75,75,84],.25),street:t(o?[66,61,57]:[95,82,73],.17)}}function u(o){let e="#";for(let n=0;n<3;n++){let a=parseInt(o.slice(1+2*n,3+2*n),16)/255,d=a<=.04045?a/12.92:((a+.055)/1.055)**2.4,t=Math.max(0,d*1.16-.0015),i=Math.min(1,t*(2.51*t+.03)/(t*(2.43*t+.59)+.14)),c=i<=.0031308?12.92*i:1.055*i**(1/2.4)-.055;e+=Math.round(255*c).toString(16).padStart(2,"0")}return e}function b(){let o=document.getElementById("arrival"),e=document.getElementById("arrivalCloud"),n=p(),a=n.background??"#000000";if(n.mode==="solid")o.style.backgroundColor=a;else{let r=h(!0,a,n.ambient??"#c4c4c4",.08,1);o.style.background=`radial-gradient(ellipse 42% 15% at 50% 63%, ${u(r.street)}69, transparent),radial-gradient(ellipse 63% 68% at 50% 57%, ${u(r.sky)}, ${u(r.rim)} 85%)`}let d=matchMedia("(prefers-reduced-motion: reduce)");if(d.matches||navigator.connection?.saveData||typeof e.transferControlToOffscreen!="function"||typeof Worker>"u")return;let t,i,c="";function f(){let r=Math.min(880,Math.max(1,Math.round(e.clientWidth*Math.min(devicePixelRatio,1.5))));return{width:r,height:Math.max(1,Math.round(r*e.clientHeight/Math.max(1,e.clientWidth)))}}function s(){if(i?.disconnect(),delete o.dataset.live,t){let r=t;t=void 0,r.postMessage("stop"),setTimeout(()=>r.terminate(),160)}c&&(URL.revokeObjectURL(c),c=""),d.removeEventListener("change",s),window.removeEventListener("pagehide",s)}try{let r=new URL(o.dataset.cloud,document.baseURI).href,l=e.transferControlToOffscreen();c=URL.createObjectURL(new Blob([`"use strict";(()=>{var A=\`#version 300 es
-precision highp float;
-layout(location=0) in vec3 pos;
-layout(location=1) in vec2 octN;
-layout(location=2) in vec2 sizes;
-layout(location=3) in vec4 rgba;
-layout(location=4) in vec2 lifetime;
-layout(location=5) in vec2 velocity;
-layout(location=6) in vec2 corner;
-uniform float time,positionUnit,scaleUnit;
-uniform vec2 viewport;
-out vec2 uv;out vec4 tint;
-void main(){
-  vec3 right=vec3(cos(.19),0.,-sin(.19));
-  vec3 eye=vec3(cos(.11)*sin(.19),sin(.11),cos(.11)*cos(.19));
-  vec3 up=cross(eye,right);
-  vec3 n=vec3(octN,1.-abs(octN.x)-abs(octN.y));
-  if(n.z<0.)n.xy=(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
-  n=normalize(n);
-  vec3 a=normalize(cross(abs(n.y)<.85?vec3(0.,1.,0.):vec3(1.,0.,0.),n));
-  vec3 b=cross(n,a);
-  vec3 world=pos*positionUnit;
-  float tau=lifetime.y*.012,dt=mod(time-lifetime.x*(6./255.)+3.,6.)-3.;
-  float envelope=tau>0.?exp(-.5*dt*dt/(tau*tau)):1.;
-  // \\u65F6\\u7A7A\\u9AD8\\u65AF\\u5728\\u5F53\\u524D\\u65F6\\u523B\\u7684\\u6761\\u4EF6\\u5747\\u503C\\u3002\\u901F\\u5EA6\\u4F4D\\u4E8E\\u89C2\\u5BDF\\u5E73\\u9762\\u5185\\uFF0C\\u6DF1\\u5EA6\\u6392\\u5E8F\\u59CB\\u7EC8\\u6709\\u6548\\u3002
-  world+=(right*velocity.x+up*velocity.y)*.077*dt;
-  float ppm=min(viewport.x/53.,viewport.y/35.);
-  vec2 mean=vec2(dot(world,right),dot(world,up)-7.05)*ppm;
-  vec2 sigma=clamp(sizes*scaleUnit*ppm*.86,vec2(.41),vec2(3.1));
-  vec3 jx=vec3(dot(right,a)*sigma.x,dot(right,b)*sigma.y,dot(right,n)*.20);
-  vec3 jy=vec3(dot(up,a)*sigma.x,dot(up,b)*sigma.y,dot(up,n)*.20);
-  float xx=dot(jx,jx)+.20,xy=dot(jx,jy),yy=dot(jy,jy)+.20;
-  float l=sqrt(xx),m=xy/l;
-  uv=corner*2.8;
-  vec2 pixel=mean+vec2(l*uv.x,m*uv.x+sqrt(max(.04,yy-m*m))*uv.y);
-  gl_Position=vec4(pixel/viewport*2.,0.,1.);
-  float light=dot(rgba.rgb,vec3(.26,.62,.12));
-  float tower=smoothstep(3.,15.,pos.y*positionUnit);
-  vec3 color=mix(vec3(.30,.41,.47)*light,rgba.rgb,.82)*1.34+vec3(.18,.26,.32)*sqrt(light)*tower;
-  tint=vec4(color,rgba.a*envelope*(tau>0.?.98:.83));
-}\`,R=\`#version 300 es
-precision mediump float;
-in vec2 uv;in vec4 tint;out vec4 outColor;
-void main(){float alpha=exp(-.5*dot(uv,uv))*tint.a;if(alpha<.012)discard;outColor=vec4(tint.rgb*alpha,alpha);}\`,l=null,g=0,v=!1,a=1,n=1;function u(){v=!0,clearTimeout(g),l?.getExtension("WEBGL_lose_context")?.loseContext(),self.close()}function U(t){let o=t.createProgram();for(let[s,r]of[[t.VERTEX_SHADER,A],[t.FRAGMENT_SHADER,R]]){let i=t.createShader(s);t.shaderSource(i,r),t.compileShader(i),t.attachShader(o,i),t.deleteShader(i)}if(t.linkProgram(o),!t.getProgramParameter(o,t.LINK_STATUS))throw Error("\\u7B49\\u5F85\\u753B\\u9762\\u7A0B\\u5E8F\\u672A\\u80FD\\u94FE\\u63A5");return o}async function T(t){a=t.width,n=t.height;let o=await fetch(t.url);if(!o.ok||!o.body)throw Error("\\u7B49\\u5F85\\u70B9\\u4E91\\u672A\\u80FD\\u8BFB\\u53D6");let s=await new Response(o.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();if(v)return;let r=new DataView(s),i=r.getUint32(8,!0);if(r.getUint32(0)!==1397240900||r.getUint32(4,!0)!==1||r.getUint32(12,!0)!==20||s.byteLength!==24+20*i)throw Error("\\u7B49\\u5F85\\u70B9\\u4E91\\u4E0D\\u5B8C\\u6574");if(l=t.canvas.getContext("webgl2",{alpha:!1,depth:!1,stencil:!1,antialias:!1,powerPreference:"low-power"}),!l)throw Error("\\u7B49\\u5F85\\u70B9\\u4E91\\u8BBE\\u5907\\u4E0D\\u53EF\\u7528");let e=l,c=U(e);e.useProgram(c),e.bindBuffer(e.ARRAY_BUFFER,e.createBuffer()),e.bufferData(e.ARRAY_BUFFER,new Uint8Array(s,24),e.STATIC_DRAW),[[3,e.SHORT,0,0],[2,e.BYTE,1,6],[2,e.UNSIGNED_SHORT,0,8],[4,e.UNSIGNED_BYTE,1,12],[2,e.UNSIGNED_BYTE,0,16],[2,e.BYTE,0,18]].forEach(([w,b,E,x],f)=>{e.enableVertexAttribArray(f),e.vertexAttribPointer(f,w,b,!!E,20,x),e.vertexAttribDivisor(f,1)}),e.bindBuffer(e.ARRAY_BUFFER,e.createBuffer()),e.bufferData(e.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),e.STATIC_DRAW),e.enableVertexAttribArray(6),e.vertexAttribPointer(6,2,e.FLOAT,!1,0,0),e.uniform1f(e.getUniformLocation(c,"positionUnit"),r.getFloat32(16,!0)),e.uniform1f(e.getUniformLocation(c,"scaleUnit"),r.getFloat32(20,!0));let p=e.getUniformLocation(c,"viewport"),h=e.getUniformLocation(c,"time");e.enable(e.BLEND),e.blendFunc(e.ONE,e.ONE_MINUS_SRC_ALPHA),e.clearColor(0,0,0,1);let y=performance.now(),m=!0;function d(){if(!v){if(e.isContextLost()){self.postMessage("failed"),u();return}(t.canvas.width!==a||t.canvas.height!==n)&&(t.canvas.width=a,t.canvas.height=n),e.viewport(0,0,a,n),e.uniform2f(p,a,n),e.uniform1f(h,(performance.now()-y)/1e3),e.clear(e.COLOR_BUFFER_BIT),e.drawArraysInstanced(e.TRIANGLE_STRIP,0,4,i),m&&(m=!1,self.postMessage("drawing")),g=self.setTimeout(d,1e3/24)}}d()}self.onmessage=t=>{if(t.data==="stop"){u();return}if("canvas"in t.data){T(t.data).catch(()=>{self.postMessage("failed"),u()});return}a=t.data.width,n=t.data.height};})();
-`],{type:"text/javascript"})),t=new Worker(c),t.onmessage=m=>{t&&(m.data==="drawing"?o.dataset.live="true":s())},t.onerror=s,t.postMessage({canvas:l,url:r,...f()},[l]),i=new ResizeObserver(()=>t?.postMessage(f())),i.observe(e),window.addEventListener("arrival-finished",s,{once:!0}),window.addEventListener("pagehide",s,{once:!0}),d.addEventListener("change",s)}catch{s()}}b();})();
+  <script>"use strict";(()=>{var l={wide:[[.1225,.8001,255,255,216,4.39,2.4,-.4,1.39,.91],[.1373,.6551,255,255,216,2.75,4.05,-.56,2.45,1.04],[.434,.8009,255,192,192,4.64,2,.02,1.99,.99],[.1513,.705,255,255,216,4.38,3.76,-.29,.43,.8],[.1588,.4782,255,255,216,4.85,3.78,-.13,3.43,1.16],[.1376,.4264,255,255,216,4.69,3.04,.19,.63,.82],[.108,.3099,255,255,216,4.37,4.14,.04,.24,.78],[.0409,.1967,255,255,216,4.86,3.55,.15,.36,.79],[.2132,.2954,255,255,216,4.86,4.12,.02,.06,.76],[.3189,.4016,255,240,168,3.39,3.93,-.52,3.3,1.14],[.347,.3472,255,255,216,5.01,3.76,-.02,.42,.8],[.4613,.3182,255,255,216,4.9,3.88,-.04,2.31,1.02],[.596,.4008,255,216,168,4.3,4.02,-.09,.93,.86],[.6141,.2314,255,255,216,2.8,4.04,-.1,1.95,.98],[.6037,.1952,240,192,96,4.45,2.12,-.34,2.48,1.04],[.4271,.8011,255,216,192,4.39,4.12,-.09,.21,.78],[.2828,.1901,255,255,216,3.57,4.1,-.18,.1,.76],[.9492,.7967,216,192,144,4.64,2,.02,3.17,1.13]],portrait:[[.2048,.9329,255,240,192,4.36,4.12,-.09,3.7,1.19],[.3078,.9287,255,240,192,4.3,4.02,-.09,1.4,.92],[.3495,.6827,255,192,192,4.64,2,.02,.59,.82],[.0791,.4185,255,255,216,4.71,4.03,.11,2.75,1.08],[.1898,.4071,255,255,216,5.01,3.76,-.02,.42,.8],[.3032,.4051,255,255,216,4.91,3.38,.13,1.51,.93],[.4216,.3895,255,255,216,4.9,3.88,-.04,2.31,1.02],[.5394,.3675,255,255,216,4.48,3.47,.28,2.85,1.09],[.7112,.3286,255,240,192,3.43,2.54,.41,1.34,.91],[.6889,.4252,255,240,168,4.23,4.02,-.09,2.39,1.03],[.7354,.342,255,255,216,4.64,2,.02,1.89,.97],[.0412,.3836,255,255,216,4.9,4.02,-.04,.01,.75]]};function A(){let o=document.getElementById("arrival"),a=document.getElementById("arrivalLights"),i=document.getElementById("arrivalLamps"),s=matchMedia("(prefers-reduced-motion: reduce)"),n=matchMedia("(max-aspect-ratio: 3/4)"),u=navigator.connection;function t(){if(i.replaceChildren(),s.matches||u?.saveData){a.removeAttribute("src"),o.removeAttribute("data-motion");return}let c=n.matches?"portrait":"wide",v=n.matches?432:1120;a.src=a.dataset[c];let d=document.createDocumentFragment();for(let[p,g,h,y,b,m,L,f,w,E]of l[c]){let e=document.createElement("i");e.style.left=100*p+"%",e.style.top=100*g+"%",e.style.width=600*m/v+"%",e.style.aspectRatio=String(m/L),e.style.color="rgb("+h+" "+y+" "+b+")",e.style.rotate=f+"rad",e.style.animationDuration=4.6*E+"s",e.style.animationDelay=-w+"s",d.append(e)}i.append(d),o.dataset.motion="true"}function r(){n.removeEventListener("change",t),s.removeEventListener("change",t),window.removeEventListener("arrival-finished",r),window.removeEventListener("pagehide",r),i.replaceChildren(),o.removeAttribute("data-motion")}t(),n.addEventListener("change",t),s.addEventListener("change",t),window.addEventListener("arrival-finished",r,{once:!0}),window.addEventListener("pagehide",r,{once:!0})}A();})();
 </script>
   <script>window.addEventListener('error',function(e){if(e.target instanceof HTMLScriptElement&&e.target.src.includes('shanghai.js')){document.getElementById('arrival').hidden=true;window.dispatchEvent(new Event('arrival-finished'));const l=document.getElementById('loading');l.hidden=false;l.classList.remove('sr-only');l.textContent='未能载入街景，请刷新页面重试。';}},true);</script>
   <div id="cloudLoading" role="status" hidden>正在载入三维点云…</div>
@@ -90,4 +50,4 @@ void main(){float alpha=exp(-.5*dot(uv,uv))*tint.a;if(alpha<.012)discard;outColo
   </div>
   <button id="stopTake" type="button" hidden aria-label="停止录制并保存视频">停止录制 <time>0:00</time></button>
   <noscript>请启用 JavaScript 以游览上海夜景。</noscript>
-</main><script src="shanghai.js?v=53c8c5e191e3" defer></script></body></html>
+</main><script src="shanghai.js?v=e070cf70a042" defer></script></body></html>

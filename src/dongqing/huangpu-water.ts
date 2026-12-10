@@ -111,23 +111,25 @@ function exportMaps(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; 
 }
 /** 嵌入 GLB 的有色河体在主界面着色器关闭后也保有两岸的映光。 */
 export function bakedHuangpu(): THREE.Mesh {
-  const maps = exportMaps(),
-    material = new THREE.MeshStandardMaterial({
-      map: maps.map,
-      normalMap: maps.normal,
-      normalScale: new THREE.Vector2(0.49, 0.49),
-      roughness: 0.31,
-      metalness: 0.29,
-      emissive: '#c5d4ca',
-      emissiveMap: maps.emission,
-      emissiveIntensity: 0.66,
-    });
+  const material = new THREE.MeshStandardMaterial({
+    normalScale: new THREE.Vector2(.49,.49), roughness:.31, metalness:.29,
+    emissive:'#c5d4ca', emissiveIntensity:.66,
+  });
   material.name = '黄浦江 · 泥沙青水、碎金与珠光';
   const mesh = new THREE.Mesh(riverSheet(-0.682, 136, 24), material);
   mesh.name = '黄浦江水体 · 可编辑水面';
   // GLB 导出器保留该层；现场相机只绘制实时水面。
   mesh.layers.set(30);
   return mesh;
+}
+
+/** 现场使用独立的流水着色器。首次导出时才生成供外部查看器使用的三张贴图。 */
+export function prepareExportWater(root: THREE.Object3D): void {
+  const mesh = root.getObjectByName('黄浦江水体 · 可编辑水面');
+  if (!(mesh instanceof THREE.Mesh) || !(mesh.material instanceof THREE.MeshStandardMaterial) || mesh.material.map) return;
+  const {map,normal,emission} = exportMaps();
+  mesh.material.map=map;mesh.material.normalMap=normal;mesh.material.emissiveMap=emission;
+  mesh.material.needsUpdate=true;
 }
 
 const VERTEX=`

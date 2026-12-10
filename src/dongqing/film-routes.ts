@@ -3,6 +3,7 @@ import {BANK, CUSTOMS, PEARL, WUKANG} from './landmark-plan';
 import {planZ} from './geography';
 
 export const FILM_ROUTES = {
+  lanternTake: {label: '街灯长镜头', move: '贴街跟移 · 升臂揭景', duration: 48},
   streetWalk: {label: '武康街角漫游', move: '沿街横移', duration: 96},
   bundArc: {label: '外滩钟楼弧线', move: '双地标绕拍', duration: 76},
   pearlOrbit: {label: '明珠绕塔', move: '环塔一周', duration: 104},
@@ -10,7 +11,7 @@ export const FILM_ROUTES = {
 } as const;
 
 export type FilmRoute = keyof typeof FILM_ROUTES;
-export const DEFAULT_FILM_ROUTE: FilmRoute = 'streetWalk';
+export const DEFAULT_FILM_ROUTE: FilmRoute = 'lanternTake';
 const TAU = 2 * Math.PI;
 
 /** 只接受已编排的路线名，旧的命名机位仍按各自的镜头处理。 */
@@ -37,6 +38,14 @@ export function filmRouteCamera() {
     const side = Math.sin(a), sweep = .5 - .5 * Math.cos(a);
     const portrait = 1 - MathUtils.smoothstep(aspect, .62, 1.45);
     switch (key) {
+      case 'lanternTake': {
+        // 低机位先和行人并行。镜头转过街树再抬高，回程从另一侧掠过武康大楼。
+        const lift = MathUtils.smootherstep(sweep, .20, .93);
+        const x = -12.85 + 5.6*sweep + 2.8*side;
+        return compose(x, 1.45 + 3.65*lift + .18*side, planZ(x, 8.75 - 3.7*lift - .56*side),
+          -.66 + .55*side + .64*lift, .125 + .33*lift + .035*side,
+          4.65 + 4.1*lift + .36*side*side, 3.7 + 2.5*lift, 7.5 + 3.6*lift, 18, aspect);
+      }
       case 'streetWalk': {
         const x = WUKANG.at[0] + 1.65 + 17.4 * sweep;
         return compose(x, 2.60 + .51*sweep + .27*side, planZ(x, 7.12 - 1.18*sweep + .40*side),

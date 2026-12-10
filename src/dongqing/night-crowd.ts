@@ -2,7 +2,7 @@ import {lightGlPedestrian} from './pedestrian-light';
 import {actorMaterial,writeActorUv,type ActorSurface} from './actor-fabrics';
 import {contactShadows} from './contact-shadows';
 import {planZ,placeOnPlan} from './geography';
-import {gpuCrowdBatch,type CrowdBuffer} from './gpu-actors';
+import {gpuCrowdRenderer,type CrowdBuffer} from './gpu-actors';
 import * as THREE from 'three';
 
 type Point = [number, number, number];
@@ -2023,16 +2023,16 @@ export function buildNightCrowd(gpu=false): {
 
   actor('commute', b2, 0, 0, 0, 0).boards = true;
   const contacts=contactShadows(actors.length*2,gpu?.61:.36);
-  const batches: THREE.InstancedMesh[] = [];
+  const batches: THREE.Mesh[] = [];
+  const makeGpuBatch=gpu?gpuCrowdRenderer(Array.from(wardrobes.values(),group=>group.geometry),GAIT_FRAMES):null;
   for (const group of wardrobes.values()) {
-    if(gpu)group.stream=gpuCrowdBatch(group.geometry,group.footBlend,group.soles,group.actors.length,GAIT_FRAMES);
-    const batch = group.stream?.mesh??liveBatch(group);
+    if(makeGpuBatch)group.stream=makeGpuBatch(group.geometry,group.footBlend,group.soles,group.actors.length);
+    else {group.batch=liveBatch(group);group.batch.instanceMatrix.setUsage(THREE.StreamDrawUsage);}
+    const batch = group.stream?.mesh??group.batch!;
     batch.name = '人群·' + group.look.task + '·' + group.look.id;
     batch.castShadow = true;
     batch.receiveShadow = true;
-    batch.instanceMatrix.setUsage(THREE.StreamDrawUsage);
     batch.frustumCulled = false;
-    group.batch = batch;
     batches.push(batch);
     root.add(batch);
   }

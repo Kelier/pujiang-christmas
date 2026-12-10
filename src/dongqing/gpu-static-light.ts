@@ -194,7 +194,8 @@ export function buildCityBatches(scene:THREE.Scene,roots:THREE.Object3D[],skyLig
       const rect=atlas&&material.map?atlas.entries.get(material.map):undefined;
       normalMatrix.getNormalMatrix(mesh.matrixWorld);
       for(let i=0;i<position.count;i++){
-        const j=start+i,at=j*4;p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);p.toArray(pos,3*j);
+        const j=start+i,at=j*4;p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+        pos[3*j]=p.x;pos[3*j+1]=p.y;pos[3*j+2]=p.z;
         if(color)sourceColor.setRGB(color.getX(i),color.getY(i),color.getZ(i));else sourceColor.setRGB(1,1,1);
         if(normals){
           n.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix);const ni=j*4;

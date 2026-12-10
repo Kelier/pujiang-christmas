@@ -8,9 +8,8 @@ async function buildScene() {
   await mkdir('dist', { recursive: true });
   const [worker,cloudWorker]=await Promise.all(['detail-worker','cloud-sort-worker'].map(name=>
     build({entryPoints:['src/dongqing/'+name+'.ts'],bundle:true,minify:true,write:false,metafile:true,format:'iife',target:'es2022'})));
-  const previewWorker=await build({entryPoints:['src/dongqing/arrival-worker.ts'],bundle:true,minify:true,write:false,target:'es2022',format:'iife'});
   const preview=await build({entryPoints:['src/dongqing/arrival-client.ts'],bundle:true,minify:true,write:false,target:'es2022',format:'iife',
-    define:{ARRIVAL_WORKER_SOURCE:JSON.stringify(previewWorker.outputFiles[0].text)}});
+    define:{ARRIVAL_LIGHTS:await readFile('shanghai-lantern-cues.json','utf8')}});
   const bundle=await build({
     metafile:true,
     define:{CLOUD_WORKER_SOURCE:JSON.stringify(cloudWorker.outputFiles[0].text),DETAIL_WORKER_SOURCE:JSON.stringify(worker.outputFiles[0].text)},
@@ -37,7 +36,8 @@ async function buildScene() {
   const sources=new Set([bundle,worker,cloudWorker].flatMap(result=>Object.keys(result.metafile.inputs)).filter(name=>name.startsWith('src/')));
   for(const name of [...sources].sort())sceneHash.update(name).update(await readFile(name));
   const sceneVersion=sceneHash.digest('hex').slice(0,16);
-  let detailMeta='<meta name="shanghai-detail-version" content="'+sceneVersion+'">';
+  // 优先取得首次交互需要的程序，街区已有完整精模，细节索引可并行低优先读取。
+  let detailMeta='<link rel="preload" as="script" fetchpriority="high" href="shanghai.js?v='+revision+'"><meta name="shanghai-detail-version" content="'+sceneVersion+'">';
   const detailName='shanghai-detail.bin.gz';
   let detailBytes;
   try{detailBytes=await readFile(detailName);}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -45,7 +45,7 @@ async function buildScene() {
     const hash=createHash('sha256').update(detailBytes).digest('hex').slice(0,12);
     await writeFile('dist/'+detailName,detailBytes);
     const versionedDetail=detailName+'?v='+hash;
-    detailMeta+='<meta name="shanghai-detail" content="'+versionedDetail+'"><link rel="preload" as="fetch" crossorigin href="'+versionedDetail+'">';
+    detailMeta+='<meta name="shanghai-detail" content="'+versionedDetail+'"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="'+versionedDetail+'">';
   }
   html=html.replace('</head>',detailMeta+'</head>');
   // 静态托管与离线页面共用一份有版本号的压缩点云，只在泼溅视图中解码。
@@ -54,7 +54,7 @@ async function buildScene() {
   const cloudRevision=createHash('sha256').update(packed).digest('hex').slice(0,12);
   await writeFile('dist/'+cloudName,packed);
   html=html.replace(cloudName,cloudName+'?v='+cloudRevision);
-  for(const file of ['shanghai-christmas-waltz.mp3','shanghai-arrival.bin.gz','shanghai-arrival.webp']){
+  for(const file of ['shanghai-christmas-waltz.mp3','shanghai-lantern-wide-plate.webp','shanghai-lantern-wide-lights.webp','shanghai-lantern-portrait-plate.webp','shanghai-lantern-portrait-lights.webp']){
     const bytes=await readFile(file);
     const imageRevision=createHash('sha256').update(bytes).digest('hex').slice(0,12);
     html=html.replace(file,file+'?v='+imageRevision);
