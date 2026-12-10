@@ -5,11 +5,7 @@
   <audio id="score" src="shanghai-christmas-waltz.mp3" preload="none" loop></audio>
   <button id="export" hidden disabled>下载动画模型</button>
   <div id="arrival" data-stage="load">
-    <div class="arrival-art" aria-hidden="true">
-      <picture><source media="(max-aspect-ratio: 3/4)" srcset="shanghai-lantern-portrait-plate.webp"><img class="arrival-plate" src="shanghai-lantern-wide-plate.webp" fetchpriority="high" alt=""></picture>
-      <img id="arrivalLights" data-wide="shanghai-lantern-wide-lights.webp" data-portrait="shanghai-lantern-portrait-lights.webp" decoding="async" fetchpriority="low" alt="">
-      <div id="arrivalLamps"></div>
-    </div>
+    <div class="arrival-art" aria-hidden="true"><img src="shanghai-arrival.webp" fetchpriority="high" alt=""><video id="arrivalFilm" data-src="shanghai-arrival.mp4" data-compact-src="shanghai-arrival-compact.mp4" muted playsinline loop preload="none" disablepictureinpicture></video></div>
     <div class="arrival-caption"><span class="arrival-track" aria-hidden="true"><i></i></span><span id="arrivalStatus" role="status" aria-live="polite" aria-atomic="true">正在载入上海街景</span></div>
   </div>
   <script>/* ARRIVAL_CLIENT */</script>

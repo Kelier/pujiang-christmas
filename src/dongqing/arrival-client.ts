@@ -1,56 +1,63 @@
-type LightCue = readonly [number, number, number, number, number, number, number, number, number, number];
-declare const ARRIVAL_LIGHTS: Readonly<Record<'wide' | 'portrait', readonly LightCue[]>>;
+import {backdropPalette, nightDisplay, readColors} from './backdrop-palette';
 
-/** 将已按当前镜头投影的高斯分层交给浏览器合成。主线程建城时无需另开 GPU 设备。 */
+/** 原点云首帧立即显示，窄屏先播小尺寸片源，实时街景随时可以接管。 */
 function bootPreview(): void {
   const overlay = document.getElementById('arrival')!;
-  const points = document.getElementById('arrivalLights') as HTMLImageElement;
-  const lamps = document.getElementById('arrivalLamps')!;
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const narrow = matchMedia('(max-aspect-ratio: 3/4)');
-  const connection = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+  const video = document.getElementById('arrivalFilm') as HTMLVideoElement;
+  const poster = overlay.querySelector('img')!;
+  const compact = matchMedia('(max-width: 520px)').matches;
+  const saved = readColors(), base = saved.background ?? '#000000';
+  if (saved.mode === 'solid') overlay.style.backgroundColor = base;
+  else {
+    const colors = backdropPalette(true, base, saved.ambient ?? '#c4c4c4', .08, 1);
+    overlay.style.background = `radial-gradient(ellipse 42% 15% at 50% 63%, ${nightDisplay(colors.street)}69, transparent), radial-gradient(ellipse 63% 68% at 50% 57%, ${nightDisplay(colors.sky)}, ${nightDisplay(colors.rim)} 85%)`;
+  }
 
-  /** 按画幅选择同一镜头的前景和光点；节流和低动态模式只需第一张图。 */
-  function compose(): void {
-    lamps.replaceChildren();
-    if (motion.matches || connection?.saveData) {
-      points.removeAttribute('src');
-      overlay.removeAttribute('data-motion');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const connection = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+  let armed = false, finished = false;
+
+  /** 静帧在磁盘或慢网络上也可独立显示；进入街景后释放解码器。 */
+  function stopFilm(): void {
+    delete overlay.dataset.live;
+    if (!video.hasAttribute('src')) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  /** 播放失败或用户要求低动态时，继续使用同一机位的原始海报。 */
+  async function playFilm(): Promise<void> {
+    if (!armed || finished || motion.matches || connection?.saveData || !video.canPlayType('video/mp4')) {
+      stopFilm();
       return;
     }
-    const format = narrow.matches ? 'portrait' : 'wide';
-    const referenceWidth = narrow.matches ? 432 : 1120;
-    points.src = points.dataset[format]!;
-    const fragment = document.createDocumentFragment();
-    for (const [x,y,r,g,b,sx,sy,angle,phase,lifetime] of ARRIVAL_LIGHTS[format]) {
-      const light = document.createElement('i');
-      light.style.left = 100*x+'%';
-      light.style.top = 100*y+'%';
-      light.style.width = 600*sx/referenceWidth+'%';
-      light.style.aspectRatio = String(sx/sy);
-      light.style.color = 'rgb('+r+' '+g+' '+b+')';
-      light.style.rotate = angle+'rad';
-      light.style.animationDuration = 4.6*lifetime+'s';
-      light.style.animationDelay = -phase+'s';
-      fragment.append(light);
-    }
-    lamps.append(fragment);
-    overlay.dataset.motion = 'true';
+    if (document.hidden) { video.pause(); return; }
+    if (!video.hasAttribute('src')) video.src = compact ? video.dataset.compactSrc! : video.dataset.src!;
+    try { await video.play(); } catch { delete overlay.dataset.live; }
   }
-  /** 进入实景后交还合成层，切换横竖屏也不再请求开场图片。 */
-  function dispose(): void {
-    narrow.removeEventListener('change',compose);
-    motion.removeEventListener('change',compose);
-    window.removeEventListener('arrival-finished',dispose);
-    window.removeEventListener('pagehide',dispose);
-    lamps.replaceChildren();
-    overlay.removeAttribute('data-motion');
+
+  video.addEventListener('playing', () => { if (!finished && !motion.matches) overlay.dataset.live = 'true'; });
+  video.addEventListener('error', () => { delete overlay.dataset.live; });
+  /** 小屏在海报送达后就解码，避开建城和着色器编译同时占用主线程的时段。 */
+  function armFilm(): void {
+    if (armed || finished) return;
+    armed = true;
+    void playFilm();
   }
-  compose();
-  narrow.addEventListener('change',compose);
-  motion.addEventListener('change',compose);
-  window.addEventListener('arrival-finished',dispose,{once:true});
-  window.addEventListener('pagehide',dispose,{once:true});
+  window.addEventListener('arrival-play', armFilm, {once: true});
+  if (compact) {
+    if (poster.complete) armFilm();
+    else poster.addEventListener('load', armFilm, {once: true});
+  }
+  motion.addEventListener('change', playFilm);
+  document.addEventListener('visibilitychange', playFilm);
+  window.addEventListener('arrival-finished', () => {
+    finished = true;
+    stopFilm();
+    poster.removeEventListener('load', armFilm);
+    motion.removeEventListener('change', playFilm);
+    document.removeEventListener('visibilitychange', playFilm);
+  }, {once: true});
 }
 bootPreview();
-export {};

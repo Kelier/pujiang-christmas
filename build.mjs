@@ -8,8 +8,7 @@ async function buildScene() {
   await mkdir('dist', { recursive: true });
   const [worker,cloudWorker]=await Promise.all(['detail-worker','cloud-sort-worker'].map(name=>
     build({entryPoints:['src/dongqing/'+name+'.ts'],bundle:true,minify:true,write:false,metafile:true,format:'iife',target:'es2022'})));
-  const preview=await build({entryPoints:['src/dongqing/arrival-client.ts'],bundle:true,minify:true,write:false,target:'es2022',format:'iife',
-    define:{ARRIVAL_LIGHTS:await readFile('shanghai-lantern-cues.json','utf8')}});
+  const preview=await build({entryPoints:['src/dongqing/arrival-client.ts'],bundle:true,minify:true,write:false,target:'es2022',format:'iife'});
   const bundle=await build({
     metafile:true,
     define:{CLOUD_WORKER_SOURCE:JSON.stringify(cloudWorker.outputFiles[0].text),DETAIL_WORKER_SOURCE:JSON.stringify(worker.outputFiles[0].text)},
@@ -54,7 +53,7 @@ async function buildScene() {
   const cloudRevision=createHash('sha256').update(packed).digest('hex').slice(0,12);
   await writeFile('dist/'+cloudName,packed);
   html=html.replace(cloudName,cloudName+'?v='+cloudRevision);
-  for(const file of ['shanghai-christmas-waltz.mp3','shanghai-lantern-wide-plate.webp','shanghai-lantern-wide-lights.webp','shanghai-lantern-portrait-plate.webp','shanghai-lantern-portrait-lights.webp']){
+  for(const file of ['shanghai-christmas-waltz.mp3','shanghai-arrival.webp','shanghai-arrival.mp4','shanghai-arrival-compact.mp4']){
     const bytes=await readFile(file);
     const imageRevision=createHash('sha256').update(bytes).digest('hex').slice(0,12);
     html=html.replace(file,file+'?v='+imageRevision);

@@ -1,4 +1,4 @@
-import {DEFAULT_FILM_ROUTE,FILM_ROUTES,filmRouteCamera,isFilmRoute,type FilmRoute} from './film-routes';
+import {DEFAULT_FILM_ROUTE,SHOT_SECONDS,resolveRouteAlias,filmRouteCamera,isFilmRoute,type FilmRoute} from './film-routes';
 import {stageBackdrop} from './stage-backdrop';
 import {sceneColors} from './scene-colors';
 import {tourFraming} from './tour-framing';
@@ -141,6 +141,7 @@ function endArrival():void{
 async function start():Promise<void>{
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const viewport=el('viewport'),wanted=preferredEngine(),{resume,recover}=takeResume();
+  window.dispatchEvent(new Event('arrival-play'));
   await arrivalStage('device','正在连接渲染器',.17);
   const {renderer,canvas,backend}=await openEngine(el<HTMLCanvasElement>('scene'),wanted,recover);
   const gpu=renderer instanceof WebGPURenderer,budget=frameBudget();
@@ -227,7 +228,7 @@ async function start():Promise<void>{
   presets.lanterns=shot(-11.47672,.93449,-15.6,-.547829,.112255,-.829025,2.31036,2.50684);
   presets.crossing=shot(16.95702,.59853,12.8,.580968,.569228,.581769,6.11167,5.66);
   presets.show=shot(-.6,12.2,-1.6,6.5,12.4,43,35.9,48);
-  const entry=location.hash.slice(1);
+  const entry=resolveRouteAlias(location.hash.slice(1));
   let style=readPreviewMode(resume?.style??new URL(location.href).searchParams.get('style'));
   const entries:Record<string,string>={walk:'crowd',show:'show',quay:'rearLane',section:'rearSection',market:'hall',train:'platform'};
   let selected:string|null=entries[entry]??(isFilmRoute(entry)||Object.hasOwn(presets,entry)?entry:entry==='tour'?'tour':!entry&&style!=='natural'?'axon':DEFAULT_FILM_ROUTE);
@@ -347,7 +348,7 @@ async function start():Promise<void>{
       if(idle>=4)setView(key,false,true);
       return;
     }
-    routeSeconds=(routeSeconds+delta)%FILM_ROUTES[key].duration;
+    routeSeconds=(routeSeconds+delta)%(2*SHOT_SECONDS);
     const view=routeShot(key);
     orbit.target.copy(view.target);camera.position.copy(view.target).addScaledVector(view.direction,view.distance);
     currentSpan=view.span;projection();
@@ -586,7 +587,7 @@ async function start():Promise<void>{
   window.addEventListener('pagehide',event=>{if(!event.persisted)detail?.dispose();});
   // 在同一个标签页内打开另一条巡游链接时，直接切换镜头，保留已经载入的街区。
   window.addEventListener('hashchange',()=>{
-    const key=location.hash.slice(1)||DEFAULT_FILM_ROUTE;
+    const key=resolveRouteAlias(location.hash.slice(1))||DEFAULT_FILM_ROUTE;
     if(isFilmRoute(key)&&key!==selected)setView(key);
   });
   orbit.addEventListener('change',()=>{needsDraw=true;});
@@ -603,7 +604,7 @@ async function start():Promise<void>{
   await arrivalStage('frame','正在准备第一帧',.90);
   resize();
   if(resume){
-    selected=resume.selected==='cinema'?'tour':resume.selected;touring=resume.touring;playing=resume.playing;tourAngle=resume.angle;time=resume.time;showOffset=resume.showOffset;
+    selected=resume.selected==='cinema'?'tour':resume.selected&&resolveRouteAlias(resume.selected);touring=resume.touring;playing=resume.playing;tourAngle=resume.angle;time=resume.time;showOffset=resume.showOffset;
     routeDetached=resume.routeDetached??false;routeSeconds=resume.routeSeconds??0;
     weather=resume.weather;night=resume.night;currentSpan=resume.span;camera.zoom=resume.zoom;transition=null;
     camera.position.fromArray(resume.position);orbit.target.fromArray(resume.target);projection();orbit.update();

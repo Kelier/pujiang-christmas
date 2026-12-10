@@ -1,5 +1,3 @@
-export {};
-interface Setup {canvas:OffscreenCanvas;url:string;width:number;height:number}
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -45,10 +43,7 @@ const FRAGMENT=`#version 300 es
 precision mediump float;
 in vec2 uv;in vec4 tint;out vec4 outColor;
 void main(){float alpha=exp(-.5*dot(uv,uv))*tint.a;if(alpha<.012)discard;outColor=vec4(tint.rgb*alpha,alpha);}`;
-let gl:WebGL2RenderingContext|null=null,timer=0,stopped=false,width=1,height=1;
-/** 关闭专用于等待动画的小画布，释放上下文后结束工作线程。 */
-function stop():void{stopped=true;clearTimeout(timer);gl?.getExtension('WEBGL_lose_context')?.loseContext();self.close();}
-/** 编译轻量点云程序，失败时由主页面继续显示静态高斯图。 */
+/** 编译轻量点云程序，仅供构建机烘焙。 */
 function programFor(context:WebGL2RenderingContext):WebGLProgram{
   const program=context.createProgram()!;
   for(const [type,source] of [[context.VERTEX_SHADER,VERTEX],[context.FRAGMENT_SHADER,FRAGMENT]] as const){
@@ -59,17 +54,12 @@ function programFor(context:WebGL2RenderingContext):WebGLProgram{
   if(!context.getProgramParameter(program,context.LINK_STATUS))throw Error('等待画面程序未能链接');
   return program;
 }
-/** 以单个实例绘制调用投影当前时间切片，CPU 不逐点更新。 */
-async function start(setup:Setup):Promise<void>{
-  width=setup.width;height=setup.height;
-  const response=await fetch(setup.url);
-  if(!response.ok||!response.body)throw Error('等待点云未能读取');
-  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  if(stopped)return;
+/** 用原始 32,768 个时空高斯投影指定秒数。构建时逐帧调用，页面播放已经编码的结果。 */
+export function arrivalProjection(canvas:HTMLCanvasElement,bytes:ArrayBuffer):(seconds:number)=>void{
   const header=new DataView(bytes),count=header.getUint32(8,true);
   if(header.getUint32(0)!==0x53483444||header.getUint32(4,true)!==1||header.getUint32(12,true)!==20||bytes.byteLength!==24+20*count)throw Error('等待点云不完整');
-  gl=setup.canvas.getContext('webgl2',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
-  if(!gl)throw Error('等待点云设备不可用');
+  const gl=canvas.getContext('webgl2',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
+  if(!gl)throw Error('烘焙点云需要 WebGL 2');
   const ctx=gl,program=programFor(ctx);
   ctx.useProgram(program);ctx.bindBuffer(ctx.ARRAY_BUFFER,ctx.createBuffer());
   ctx.bufferData(ctx.ARRAY_BUFFER,new Uint8Array(bytes,24),ctx.STATIC_DRAW);
@@ -83,21 +73,10 @@ async function start(setup:Setup):Promise<void>{
   ctx.uniform1f(ctx.getUniformLocation(program,'scaleUnit'),header.getFloat32(20,true));
   const size=ctx.getUniformLocation(program,'viewport'),time=ctx.getUniformLocation(program,'time');
   ctx.enable(ctx.BLEND);ctx.blendFunc(ctx.ONE,ctx.ONE_MINUS_SRC_ALPHA);ctx.clearColor(0,0,0,1);
-  const startTime=performance.now();let first=true;
-  /** 按墙钟播放，即使主线程忙于建模，时域均值和密度也会继续推进。 */
-  function draw():void{
-    if(stopped)return;
-    if(ctx.isContextLost()){self.postMessage('failed');stop();return;}
-    if(setup.canvas.width!==width||setup.canvas.height!==height){setup.canvas.width=width;setup.canvas.height=height;}
-    ctx.viewport(0,0,width,height);ctx.uniform2f(size,width,height);ctx.uniform1f(time,(performance.now()-startTime)/1000);
-    ctx.clear(ctx.COLOR_BUFFER_BIT);ctx.drawArraysInstanced(ctx.TRIANGLE_STRIP,0,4,count);
-    if(first){first=false;self.postMessage('drawing');}
-    timer=self.setTimeout(draw,1000/24);
-  }
-  draw();
+  const {width,height}=canvas;
+  ctx.viewport(0,0,width,height);ctx.uniform2f(size,width,height);
+  return (seconds:number)=>{
+    ctx.uniform1f(time,seconds);ctx.clear(ctx.COLOR_BUFFER_BIT);
+    ctx.drawArraysInstanced(ctx.TRIANGLE_STRIP,0,4,count);
+  };
 }
-self.onmessage=(event:MessageEvent<Setup|'stop'|{width:number;height:number}>)=>{
-  if(event.data==='stop'){stop();return;}
-  if('canvas' in event.data){void start(event.data).catch(()=>{self.postMessage('failed');stop();});return;}
-  width=event.data.width;height=event.data.height;
-};

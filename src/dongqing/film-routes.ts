@@ -1,72 +1,75 @@
 import {MathUtils, Vector3} from 'three';
-import {BANK, CUSTOMS, PEARL, WUKANG} from './landmark-plan';
+import {BANK, CUSTOMS, PEARL, TEMPLE, WUKANG} from './landmark-plan';
 import {planZ} from './geography';
 
+export const SHOT_SECONDS = 15;
 export const FILM_ROUTES = {
-  lanternTake: {label: '街灯长镜头', move: '贴街跟移 · 升臂揭景', duration: 48},
-  streetWalk: {label: '武康街角漫游', move: '沿街横移', duration: 96},
-  bundArc: {label: '外滩钟楼弧线', move: '双地标绕拍', duration: 76},
-  pearlOrbit: {label: '明珠绕塔', move: '环塔一周', duration: 104},
-  metroRise: {label: '从站台到街灯', move: '升降长镜头', duration: 72},
+  lanternTake: {label: '浦西街区', move: '摇臂升高'},
+  bundArc: {label: '外滩钟楼', move: '沿岸侧移'},
+  pearlOrbit: {label: '明珠与三塔', move: '江面弧绕'},
+  metroRise: {label: '地铁剖面', move: '沿站台后撤'},
 } as const;
-
 export type FilmRoute = keyof typeof FILM_ROUTES;
 export const DEFAULT_FILM_ROUTE: FilmRoute = 'lanternTake';
-const TAU = 2 * Math.PI;
 
-/** 只接受已编排的路线名，旧的命名机位仍按各自的镜头处理。 */
+/** 只接受导览中列出的四种预制运镜。 */
 export function isFilmRoute(key: string | null): key is FilmRoute {
   return key !== null && Object.hasOwn(FILM_ROUTES, key);
 }
 
-/** 用闭合曲线控制焦点、方位和视幅，一圈首尾的位置和速度连续。 */
+/** 旧的武康漫游链接仍通往展示同一街区的摇臂镜头。 */
+export function resolveRouteAlias(key: string): string {
+  return key === 'streetWalk' ? 'lanternTake' : key;
+}
+
+/** 对正交相机同时控制视幅、物理位置和焦点，每帧复用输出向量。 */
 export function filmRouteCamera() {
   const shot = {target: new Vector3(), direction: new Vector3(), span: 1, width: 1, distance: 1};
-  /** 正交镜头的景别由视幅控制。竖屏按主体宽度取景，镜头距离单独决定前景遮挡。 */
-  function compose(x: number, y: number, z: number, yaw: number, tilt: number,
-    height: number, portraitWidth: number, landscapeWidth: number, distance: number, aspect: number) {
-    shot.target.set(x, y, z);
-    shot.direction.set(Math.cos(tilt) * Math.sin(yaw), Math.sin(tilt), Math.cos(tilt) * Math.cos(yaw));
-    shot.width = MathUtils.lerp(portraitWidth, landscapeWidth, MathUtils.smoothstep(aspect, .62, 1.45));
-    shot.span = Math.max(height, shot.width / aspect);
-    shot.distance = distance;
-    return shot;
-  }
-  /** 取实际地块坐标。每帧只求当前路线，复用镜头向量。 */
+
+  /** 一段十五秒从近到远，下一段沿弧线另一侧回近，接点的位置和速度均连续。 */
   function sample(key: FilmRoute, seconds: number, aspect: number) {
-    const a = TAU * seconds / FILM_ROUTES[key].duration;
-    const side = Math.sin(a), sweep = .5 - .5 * Math.cos(a);
-    const portrait = 1 - MathUtils.smoothstep(aspect, .62, 1.45);
+    const phase = Math.PI * seconds / SHOT_SECONDS;
+    const wide = .5 - .5 * Math.cos(phase);
+    const side = Math.sin(phase);
+    const landscape = MathUtils.smoothstep(aspect, .62, 1.45);
+
+    /** 按比例变化视幅，让推出和收回在视觉上保持相同的节奏。 */
+    function frame(x: number, y: number, z: number, yaw: number, tilt: number,
+      nearHeight: number, farHeight: number, nearWidth: number, farWidth: number, distance: number) {
+      const height = nearHeight * (farHeight / nearHeight) ** wide;
+      // 竖屏保住横向主体；宽屏以镜头设定的垂直视幅获得更多沿街空间。
+      const width = nearWidth * (farWidth / nearWidth) ** wide;
+      shot.width = MathUtils.lerp(width, height * 1.44, landscape);
+      shot.span = Math.max(height, shot.width / aspect);
+      shot.target.set(x, y, z);
+      shot.direction.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
+      shot.distance = distance;
+      return shot;
+    }
+
     switch (key) {
       case 'lanternTake': {
-        // 低机位先和行人并行。镜头转过街树再抬高，回程从另一侧掠过武康大楼。
-        const lift = MathUtils.smootherstep(sweep, .20, .93);
-        const x = -12.85 + 5.6*sweep + 2.8*side;
-        return compose(x, 1.45 + 3.65*lift + .18*side, planZ(x, 8.75 - 3.7*lift - .56*side),
-          -.66 + .55*side + .64*lift, .125 + .33*lift + .035*side,
-          4.65 + 4.1*lift + .36*side*side, 3.7 + 2.5*lift, 7.5 + 3.6*lift, 18, aspect);
-      }
-      case 'streetWalk': {
-        const x = WUKANG.at[0] + 1.65 + 17.4 * sweep;
-        return compose(x, 2.60 + .51*sweep + .27*side, planZ(x, 7.12 - 1.18*sweep + .40*side),
-          -.49 + .56*side + .34*sweep, .265 + .095*sweep + .045*side,
-          7.5 + 3.0*sweep + .85*side*side, 5.65 + 1.85*sweep, 10.5 + 3.2*sweep, 23, aspect);
+        const x = (WUKANG.at[0] + TEMPLE.at[0]) / 2 + 10.2 * wide + 1.25 * side;
+        return frame(x, 3.1 + 6.4 * wide, planZ(x, 6.15 - 7.9 * wide),
+          -.57 + .37 * wide + .15 * side, .27 + .27 * wide,
+          11.2, 38.8, 8.9, 29.5, 36 + 27 * wide);
       }
       case 'bundArc': {
-        const x = MathUtils.lerp(BANK.at[0], CUSTOMS.at[0], sweep);
-        return compose(x, 2.73 + .8*sweep - .85*portrait, planZ(x, 4.25), 2.92 + .68*side - .16*sweep,
-          .31 + .13*sweep + .07*side, 6.45 + 1.45*side*side, 4.65 + .60*sweep, 9.5, 11.5, aspect);
+        const x = CUSTOMS.at[0] - 5.7 * wide + 1.1 * side;
+        return frame(x, 2.6 + 1.55 * wide - (1 - landscape) * (.6 + .55 * wide), planZ(x, BANK.at[1] - .55 * wide),
+          2.80 - .49 * wide - .16 * side, .26 + .24 * wide,
+          8.7, 19.5, 6.9, 16.3, 16 + 18 * wide);
       }
       case 'pearlOrbit': {
-        // 绕到塔的西侧时，镜头沿江岸向下看，以河面和码头填入球体背后的空域。
-        const quay = .5 + .5 * Math.sin(a - .35);
-        return compose(PEARL.at[0], 8.3 - 1.3*quay, planZ(...PEARL.at), 2.87 - a,
-          .29 + .38*quay, 15.9 + 1.05*Math.cos(a), 6.25, 10.3, 8.8, aspect);
+        const x = PEARL.at[0] + 10.1 * wide;
+        return frame(x, 7.25 + 2.55 * wide, planZ(PEARL.at[0], PEARL.at[1]) + 3.0 * wide,
+          -.70 + .96 * wide - .16 * side, .25 + .14 * wide + .07 * side,
+          15.1, 32.9, 7.9, 24.8, 25 + 30 * wide);
       }
       case 'metroRise':
-        return compose(-5.4 - 5.8*side, -4.66 + 7.15*sweep + .78*portrait*(1-sweep), 12.32 - 2.25*sweep,
-          .23 - .32*side + .07*sweep, .075 + .215*sweep,
-          4.05 + 3.1*sweep + .65*side*side, 4.4 + 1.2*sweep, 7.8 + 1.9*sweep, 10.8, aspect);
+        return frame(-7.5 + 5.6 * wide + 1.45 * side, -3.8 + 4.5 * wide, 12.1 - 1.1 * wide,
+          .18 - .36 * wide + .09 * side, .075 + .11 * wide,
+          6.2, 18.8, 5.5, 14.0, 16 + 25 * wide);
     }
   }
   return {sample};

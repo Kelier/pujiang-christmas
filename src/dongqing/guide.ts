@@ -1,4 +1,4 @@
-import {FILM_ROUTES} from './film-routes';
+import {FILM_ROUTES,SHOT_SECONDS} from './film-routes';
 import {LIGHT_CHANNELS,LIGHT_LABELS,SOURCE_CHANNELS,type LightMix,type SourceChannel,type LightChannel} from './light-mix';
 import {PREVIEW_MODES,type PreviewMode} from './preview-modes';
 
@@ -97,7 +97,7 @@ export function cityGuide(onView:(key:string)=>void,onWeather:(weather:Weather)=
   });
   canvas.addEventListener('pointercancel',()=>{touch=null;});
   const routes=document.createElement('fieldset');routes.className='film-routes';
-  const heading=document.createElement('legend');heading.textContent='电影巡游';routes.append(heading);
+  const heading=document.createElement('legend');heading.textContent='电影巡游 · '+SHOT_SECONDS+' 秒 / 段';routes.append(heading);
   for(const [key,route] of Object.entries(FILM_ROUTES)){
     const button=document.createElement('button');button.type='button';button.dataset.view=key;
     const label=document.createElement('span'),movement=document.createElement('small');

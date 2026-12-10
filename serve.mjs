@@ -11,6 +11,7 @@ const TYPES = {
   '.js': 'text/javascript',
   '.jpg': 'image/jpeg',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.webp': 'image/webp',
   '.png': 'image/png',
   '.json': 'application/json',
@@ -79,6 +80,20 @@ async function serveFile(request, response) {
     if (request.headers['if-none-match']?.split(/,\s*/).includes(headers.ETag)) {
       response.writeHead(304, headers).end();
       return;
+    }
+    // 视频解码器可只取首段或从中间重读，移动 Safari 也能显示同一段点云动画。
+    if (extname(path) === '.mp4') {
+      headers['Accept-Ranges'] = 'bytes';
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '');
+      if (range && (range[1] || range[2])) {
+        const from = range[1] ? Number(range[1]) : Math.max(0, meta.size - Number(range[2]));
+        const to = range[1] && range[2] ? Math.min(Number(range[2]), meta.size - 1) : meta.size - 1;
+        if (from > to) { response.writeHead(416, {'Content-Range':'bytes */'+meta.size}).end(); return; }
+        headers['Content-Range'] = 'bytes '+from+'-'+to+'/'+meta.size;
+        headers['Content-Length'] = to-from+1;
+        response.writeHead(206, headers).end(request.method==='HEAD' ? undefined : (await readFile(asset)).subarray(from,to+1));
+        return;
+      }
     }
     headers['Content-Length'] = asset === path ? meta.size : (await stat(asset)).size;
     response.writeHead(200, headers);
