@@ -45,7 +45,7 @@ async function buildScene() {
     const hash=createHash('sha256').update(detailBytes).digest('hex').slice(0,12);
     await writeFile('dist/'+detailName,detailBytes);
     const versionedDetail=detailName+'?v='+hash;
-    detailMeta+='<meta name="shanghai-detail" content="'+versionedDetail+'"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="'+versionedDetail+'">';
+    detailMeta+='<meta name="shanghai-detail" content="'+versionedDetail+'">';
   }
   html=html.replace('</head>',detailMeta+'</head>');
   // 静态托管与离线页面共用一份有版本号的压缩点云，只在泼溅视图中解码。

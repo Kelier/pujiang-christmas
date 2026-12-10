@@ -145,6 +145,12 @@ async function start():Promise<void>{
   const {renderer,canvas,backend}=await openEngine(el<HTMLCanvasElement>('scene'),wanted,recover);
   const gpu=renderer instanceof WebGPURenderer,budget=frameBudget();
   const queue=gpu?(renderer.backend as {device?:GPUDevice}).device?.queue:undefined;
+  // 程序下载并确认原生后端后，再用建城的时间预取网格索引；慢网络优先把镜头交给访客。
+  const detailAsset=document.querySelector<HTMLMetaElement>('meta[name="shanghai-detail"]');
+  if(gpu&&detailAsset&&!document.getElementById('packedDetail')){
+    const preload=document.createElement('link');preload.rel='preload';preload.as='fetch';
+    preload.crossOrigin='anonymous';preload.fetchPriority='low';preload.href=detailAsset.content;document.head.append(preload);
+  }
   el('museum').dataset.renderer=backend;
   if(gpu)renderer.onDeviceLost=()=>changeEngine('webgl2',null,true);
 
